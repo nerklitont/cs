@@ -204,15 +204,18 @@ async function main() {
     return partial;
   };
 
-  // 2. Cases. Use Steam community CDN for case images (these are well-known ICons).
-  const caseImage = (slug: string) =>
-    `https://community.cloudflare.steamstatic.com/economy/image/-9a81dlWLwJ2UUGcVs_nsVtzdOEdtWwKGZZLQHTxDZ7I56KU0Zwwo4NUX4oFJZEHLbXH5ApeO4YmlhxYQknCRvCo04DEVlxkKgpovbSsLFf3438ZmxJYJN8ueVlKDP9OIZN9YmJv9vQiXAj4o7dq4Wddj-Z-eluMKJYrHnKYbSb5/360fx360f`;
+  // 2. Cases. Use the highest-priced item's image as the case banner.
+  const caseImage = async (highlightName: string) => {
+    const it = find(highlightName);
+    const stored = await prisma.item.findUnique({ where: { id: it.id } });
+    return stored?.imageUrl ?? "";
+  };
 
   const driftStarter = await ensureCase({
     slug: "drift-starter",
     name: "Drift Starter",
     description: "Cheap and cheerful — perfect for your first opens.",
-    imageUrl: caseImage("starter"),
+    imageUrl: await caseImage("AK-47 | Redline"),
     priceUSDCents: 99,
     isFeatured: true,
     sortOrder: 0,
@@ -235,7 +238,7 @@ async function main() {
     slug: "drift-premium",
     name: "Drift Premium",
     description: "Mid-tier classics with a chance at AWP gold.",
-    imageUrl: caseImage("premium"),
+    imageUrl: await caseImage("AWP | Asiimov"),
     priceUSDCents: 499,
     isFeatured: true,
     sortOrder: 1,
@@ -258,7 +261,7 @@ async function main() {
     slug: "drift-elite",
     name: "Drift Elite",
     description: "Premium covert skins — for the connoisseurs.",
-    imageUrl: caseImage("elite"),
+    imageUrl: await caseImage("AK-47 | Fire Serpent"),
     priceUSDCents: 1499,
     isFeatured: true,
     sortOrder: 2,
@@ -281,7 +284,7 @@ async function main() {
     slug: "knife-hunt",
     name: "Knife Hunt",
     description: "Heart pounding — every spin gets you closer to a blade.",
-    imageUrl: caseImage("knife"),
+    imageUrl: await caseImage("Karambit | Doppler"),
     priceUSDCents: 4999,
     isFeatured: true,
     sortOrder: 3,
@@ -310,7 +313,7 @@ async function main() {
     slug: "dragon-lore",
     name: "Dragon Lore",
     description: "High stakes for legendary skins. Are you brave enough?",
-    imageUrl: caseImage("dragonlore"),
+    imageUrl: await caseImage("AWP | Dragon Lore"),
     priceUSDCents: 9999,
     sortOrder: 4,
     contents: [
@@ -334,7 +337,7 @@ async function main() {
     slug: "gloves-heaven",
     name: "Gloves Heaven",
     description: "Show-stopping gloves and elite knives.",
-    imageUrl: caseImage("gloves"),
+    imageUrl: await caseImage("★ Sport Gloves | Vice"),
     priceUSDCents: 7999,
     sortOrder: 5,
     contents: [
