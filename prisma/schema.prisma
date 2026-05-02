@@ -1,0 +1,284 @@
+// Prisma schema for cs2-cases site.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------- Auth & Users ----------------
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Currency {
+  USD
+  RUB
+}
+
+model User {
+  id             String       @id @default(cuid())
+  email          String?      @unique
+  username       String?      @unique
+  passwordHash   String?
+  steamId        String?      @unique
+  steamProfile   Json?
+  avatarUrl      String?
+  tradeUrl       String?
+  role           Role         @default(USER)
+  currency       Currency     @default(USD)
+  // Internal balance is stored as integer cents in the user's currency.
+  balanceCents   Int          @default(0)
+  clientSeed     String       @default("")
+  rollNonce      Int          @default(0)
+  banned         Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  inventories    Inventory[]
+  rolls          Roll[]
+  transactions   Transaction[]
+  withdrawals    Withdrawal[]
+  deposits       Deposit[]
+
+  @@index([steamId])
+}
+
+// ---------------- Skins / Items ----------------
+
+enum Rarity {
+  CONSUMER       // white
+  INDUSTRIAL     // light blue
+  MILSPEC        // blue
+  RESTRICTED     // purple
+  CLASSIFIED     // pink
+  COVERT         // red
+  CONTRABAND     // gold
+  EXTRAORDINARY  // gloves / knives
+}
+
+model Item {
+  id             String   @id @default(cuid())
+  marketHashName String   @unique
+  name           String
+  weapon         String?
+  skin           String?
+  exterior       String?  // Factory New, Minimal Wear, ...
+  imageUrl       String
+  rarity         Rarity   @default(MILSPEC)
+  // Cached price snapshots in cents per currency. priceUSDCents = "1.23" -> 123.
+  priceUSDCents  Int      @default(0)
+  priceRUBCents  Int      @default(0)
+  pricedAt       DateTime?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  caseItems      CaseItem[]
+  inventories    Inventory[]
+  rolls          Roll[]
+
+  @@index([rarity])
+}
+
+// ---------------- Cases ----------------
+
+model Case {
+  id             String     @id @default(cuid())
+  slug           String     @unique
+  name           String
+  description    String?
+  imageUrl       String
+  // Price in cents (USD-canonical; RUB derived via FX in code).
+  priceUSDCents  Int
+  isActive       Boolean    @default(true)
+  isFeatured     Boolean    @default(false)
+  sortOrder      Int        @default(0)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  items          CaseItem[]
+  rolls          Roll[]
+}
+
+// CaseItem.weight is an integer drop weight; sum across a case can be anything,
+// the engine normalizes it. (e.g. weight 1000 vs sum 100000 = 1.0% drop chance).
+model CaseItem {
+  id        String  @id @default(cuid())
+  caseId    String
+  itemId    String
+  weight    Int
+  case      Case    @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  item      Item    @relation(fields: [itemId], references: [id], onDelete: Restrict)
+
+  @@unique([caseId, itemId])
+  @@index([caseId])
+}
+
+// ---------------- Inventory & Rolls ----------------
+
+enum InventoryStatus {
+  AVAILABLE
+  SOLD
+  WITHDRAW_PENDING
+  WITHDRAWN
+  WITHDRAW_FAILED
+  LOCKED
+}
+
+model Inventory {
+  id              String           @id @default(cuid())
+  userId          String
+  itemId          String
+  status          InventoryStatus  @default(AVAILABLE)
+  // Snapshot price at acquisition time, in cents (USD canonical).
+  priceUSDCents   Int
+  source          String           @default("CASE") // CASE | UPGRADE | DEPOSIT | ADMIN
+  rollId          String?          @unique
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item            Item             @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  roll            Roll?            @relation(fields: [rollId], references: [id])
+  withdrawal     Withdrawal?
+
+  @@index([userId, status])
+}
+
+enum RollType {
+  CASE
+  UPGRADE
+}
+
+model Roll {
+  id              String     @id @default(cuid())
+  type            RollType
+  userId          String
+  caseId          String?
+  serverSeed      String?
+  serverSeedHash  String
+  clientSeed      String
+  nonce           Int
+  // Numeric roll value 0..9999999 (7 digits) for transparency.
+  rollValue       Int
+  // For UPGRADE: success threshold used (also 0..9999999).
+  successThreshold Int?
+  // For UPGRADE: input items snapshot (JSON of item ids and prices).
+  upgradeInputs   Json?
+  // For UPGRADE: target item id.
+  targetItemId    String?
+  resultItemId    String?
+  isWin           Boolean    @default(true)
+  revealedAt      DateTime?
+  createdAt       DateTime   @default(now())
+
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  case            Case?      @relation(fields: [caseId], references: [id])
+  resultItem      Item?      @relation(fields: [resultItemId], references: [id])
+  inventory       Inventory?
+
+  @@index([userId])
+}
+
+// ---------------- Withdrawals & Deposits ----------------
+
+enum WithdrawalStatus {
+  CREATED
+  PROCESSING
+  SENT
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+model Withdrawal {
+  id            String           @id @default(cuid())
+  userId        String
+  inventoryId   String           @unique
+  // Custom id we send to CSGO Market for status polling.
+  customId      String           @unique
+  marketResp    Json?
+  marketStatus  String?
+  status        WithdrawalStatus @default(CREATED)
+  errorMessage  String?
+  finishedAt    DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  inventory     Inventory        @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+}
+
+enum DepositStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+  FAILED
+}
+
+enum DepositMethod {
+  CARD
+  CRYPTO
+  SKINS
+  ADMIN
+}
+
+model Deposit {
+  id            String        @id @default(cuid())
+  userId        String
+  amountCents   Int
+  currency      Currency
+  method        DepositMethod
+  status        DepositStatus @default(PENDING)
+  reference     String?
+  meta          Json?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+enum TxType {
+  DEPOSIT
+  WITHDRAW
+  CASE_OPEN
+  UPGRADE
+  SELL
+  ADMIN_ADJUST
+  REFUND
+}
+
+model Transaction {
+  id           String   @id @default(cuid())
+  userId       String
+  type         TxType
+  // Signed amount in cents in user's currency at the time of tx.
+  amountCents  Int
+  currency     Currency
+  description  String?
+  meta         Json?
+  createdAt    DateTime @default(now())
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+// ---------------- App Settings (key/value, encrypted secrets) ----------------
+
+model AppSetting {
+  key        String   @id
+  value      String
+  encrypted  Boolean  @default(false)
+  updatedAt  DateTime @updatedAt
+}

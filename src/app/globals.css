@@ -1,0 +1,113 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background: #0a0a12;
+  color: #e6e6f0;
+  min-height: 100vh;
+}
+
+/* Subtle starfield-ish radial backdrop */
+body {
+  background-image:
+    radial-gradient(800px 500px at 10% -10%, rgba(124, 92, 255, 0.08), transparent 60%),
+    radial-gradient(900px 600px at 110% 10%, rgba(234, 166, 33, 0.07), transparent 60%),
+    radial-gradient(600px 400px at 50% 110%, rgba(0, 224, 255, 0.05), transparent 70%),
+    linear-gradient(180deg, #0a0a12 0%, #07070d 100%);
+  background-attachment: fixed;
+}
+
+::selection {
+  background: rgba(234, 166, 33, 0.35);
+  color: #fff;
+}
+
+/* Pretty scrollbar (webkit) */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: #0a0a12;
+}
+::-webkit-scrollbar-thumb {
+  background: #262640;
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3a3a60;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-primary {
+    @apply btn bg-gradient-to-b from-gold-300 to-gold-500 text-black hover:from-gold-200 hover:to-gold-400 shadow-neon-gold;
+  }
+  .btn-secondary {
+    @apply btn bg-bg-surface2 border border-bg-line text-white hover:bg-bg-card;
+  }
+  .btn-ghost {
+    @apply btn bg-transparent text-zinc-300 hover:bg-bg-surface2;
+  }
+  .btn-danger {
+    @apply btn bg-red-500/90 text-white hover:bg-red-500;
+  }
+  .card {
+    @apply rounded-2xl bg-bg-surface border border-bg-line shadow-card-glow;
+  }
+  .input {
+    @apply w-full rounded-xl bg-bg-surface2 border border-bg-line px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-gold-400/50 focus:ring-2 focus:ring-gold-400/20 transition;
+  }
+  .label {
+    @apply block text-xs font-medium uppercase tracking-wide text-zinc-400 mb-1.5;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full bg-bg-surface2 border border-bg-line px-2.5 py-1 text-xs text-zinc-300;
+  }
+  .gradient-border {
+    position: relative;
+  }
+  .gradient-border::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    background: linear-gradient(180deg, rgba(234, 166, 33, 0.4), rgba(124, 92, 255, 0.25), transparent);
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+}
+
+/* Roulette pointer */
+.roulette-pointer {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 12px solid transparent;
+  border-right: 12px solid transparent;
+  border-top: 16px solid #eaa621;
+  filter: drop-shadow(0 0 10px rgba(234, 166, 33, 0.8));
+  z-index: 10;
+}
+.roulette-pointer-bottom {
+  top: auto;
+  bottom: -10px;
+  border-top: none;
+  border-bottom: 16px solid #eaa621;
+}

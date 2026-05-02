@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: cs-postgres
+    environment:
+      POSTGRES_USER: cs
+      POSTGRES_PASSWORD: cs
+      POSTGRES_DB: cs
+    ports:
+      - "5432:5432"
+    volumes:
+      - cs_pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  cs_pgdata:
